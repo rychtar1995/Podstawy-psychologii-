@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiz - podstawy psychologii</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--text:#16202a;--muted:#667085;--ok:#137333;--bad:#b42318;--main:#0f4c81;--line:#d0d5dd}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--text)}
+.header{background:linear-gradient(135deg,#0f4c81,#17324d);color:white;padding:22px 16px}.wrap{max-width:980px;margin:0 auto}.header h1{margin:0;font-size:24px;text-align:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px auto;box-shadow:0 4px 14px rgba(16,24,40,.06)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:center}.pill{border:1px solid var(--line);padding:8px 10px;border-radius:999px;background:#fff;font-size:14px;color:var(--muted)}
+button{border:0;border-radius:10px;padding:11px 14px;font-weight:700;cursor:pointer;background:var(--main);color:white}button.secondary{background:#e9eef5;color:#17324d}button.ghost{background:white;color:#17324d;border:1px solid var(--line)}button:disabled{opacity:.55;cursor:not-allowed}
+.progress{height:10px;background:#e5e7eb;border-radius:20px;overflow:hidden;margin-top:12px}.bar{height:100%;background:var(--main);width:0%}
+.qtop{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:14px;margin-bottom:10px}.question{font-size:21px;font-weight:700;line-height:1.35;margin:10px 0 14px}.answers{display:grid;gap:10px}.ans{width:100%;text-align:left;background:#fff;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:13px;font-weight:600}.ans:hover{border-color:#0f4c81}.ans.correct{border-color:var(--ok);background:#ecfdf3;color:#054f31}.ans.wrong{border-color:var(--bad);background:#fef3f2;color:#7a271a}
+.feedback{display:none;margin-top:14px;padding:12px;border-radius:12px;border:1px solid var(--line);background:#f9fafb}.feedback.ok{display:block;border-color:#abefc6;background:#ecfdf3}.feedback.bad{display:block;border-color:#fecdca;background:#fef3f2}.feedback b{display:block;margin-bottom:4px}
+.openBox textarea{width:100%;min-height:95px;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px}.hint{font-size:14px;color:var(--muted);margin-top:6px}.hidden{display:none}.results table{width:100%;border-collapse:collapse}.results th,.results td{border-bottom:1px solid var(--line);padding:9px;text-align:left;vertical-align:top}.small{font-size:13px;color:var(--muted)}
+@media(max-width:600px){.question{font-size:18px}.card{margin:10px}.header h1{font-size:21px}}
+</style>
+</head>
+<body>
+<div class="header"><div class="wrap"><h1>Quiz - podstawy psychologii</h1></div></div>
+<main class="wrap">
+<section id="start" class="card">
+<h2>Ustawienia</h2>
+<div class="row">
+<label class="pill"><input type="checkbox" id="shuffle" checked> Mieszaj pytania</label>
+<label class="pill"><input type="checkbox" id="instant" checked> Pokazuj odpowiedź od razu</label>
+<span class="pill" id="countInfo"></span>
+</div>
+<p class="small">W pytaniach otwartych odpowiedź jest sprawdzana po słowach kluczowych. Przy nauce najważniejsze jest porównanie z odpowiedzią wzorcową.</p>
+<div class="row"><button onclick="startQuiz()">Start</button></div>
+</section>
+<section id="quiz" class="card hidden">
+<div class="qtop"><span id="qNo"></span><span id="score"></span></div>
+<div class="progress"><div class="bar" id="bar"></div></div>
+<div class="question" id="question"></div>
+<div id="answers" class="answers"></div>
+<div id="openBox" class="openBox hidden"><textarea id="openAnswer" placeholder="Wpisz odpowiedź..."></textarea><div class="hint">Po wpisaniu kliknij „Sprawdź”.</div><div class="row" style="margin-top:10px"><button onclick="checkOpen()">Sprawdź</button></div></div>
+<div id="feedback" class="feedback"></div>
+<div class="row" style="margin-top:14px"><button id="nextBtn" onclick="nextQuestion()" disabled>Następne</button><button class="ghost" onclick="finishQuiz()">Zakończ</button></div>
+</section>
+<section id="end" class="card hidden results"></section>
+</main>
+<script>
+const QUESTIONS = [
+{type:'abcd',src:'zdjęcie',q:'Apatia, anhedonia, astenia to stany charakterystyczne dla:',a:['wypalenia zawodowego','zmęczenia po służbie','zniechęcenia po zdarzeniu','zdecydowania sytuacyjnego'],c:0,e:'Apatia, anhedonia i astenia są typowe dla obniżenia napędu i wypalenia/depresyjności.'},
+{type:'abcd',src:'zdjęcie',q:'Uporządkuj fazy rozwoju grupy według kolejności:',a:['norming → storming → forming → performing','forming → storming → norming → performing','performing → norming → storming → forming','storming → forming → performing → norming'],c:1,e:'Klasyczna kolejność: formowanie, ścieranie/burza, normowanie, wykonywanie.'},
+{type:'open',src:'zdjęcie',q:'Współdziałanie różnych czynników, którego efekt jest większy niż suma pojedynczych oddzielnych działań, to:',keys:['synergia','efekt synergii'],model:'Efekt synergii / synergia.'},
+{type:'open',src:'zdjęcie',q:'Podaj co najmniej dwa czynniki organizacyjne wpływające na wypalenie zawodowe.',keys:['przeciążenie','warunki','komunikacja','konflikt','czas pracy','wsparcie','odpowiedzialność'],model:'Np. przeciążenie pracą, złe warunki pracy, brak wsparcia, konflikty, niejasny podział obowiązków, zła komunikacja.'},
+{type:'abcd',src:'zdjęcie',q:'Towarzyskość, pozytywne emocje, asertywność, aktywność i poszukiwanie wrażeń to w teorii Wielkiej Piątki cechy skali:',a:['ekstrawersji','otwartości na doświadczenia','neurotyczności','ugodowości'],c:0,e:'Te cechy opisują ekstrawersję.'},
+{type:'abcd',src:'zdjęcie',q:'Obniżony nastrój, utrata zainteresowań i zdolności do radowania się, zmniejszenie energii prowadzące do wzmożonej męczliwości i zmniejszenia aktywności to objawy podstawowe:',a:['depresji','manii','schizofrenii','zaburzeń adaptacyjnych'],c:0,e:'To podstawowe objawy depresji.'},
+{type:'abcd',src:'zdjęcie',q:'Skrót SPP PSP oznacza:',a:['System Pomocy Psychologicznej Państwowej Straży Pożarnej','System Pracy Psychologicznej Państwowej Straży Pożarnej','System Państwowej Pomocy Psychologicznej Straży Pożarnej','System Pomocy Profilaktycznej PSP'],c:0,e:'SPP PSP to System Pomocy Psychologicznej Państwowej Straży Pożarnej.'},
+{type:'abcd',src:'zdjęcie',q:'Zorganizowana struktura cech indywidualnych i sposobów zachowania decydująca o specyficznych sposobach przystosowania się jednostki do środowiska to:',a:['osobowość','charakter','temperament','nastrój'],c:0,e:'To definicja osobowości.'},
+{type:'abcd',src:'ppt',q:'Do źródeł władzy zalicza się:',a:['własność zasobów, normy prawne, wiedzę, charyzmę i informację','wyłącznie stopień służbowy','tylko nagrody i kary','wyłącznie doświadczenie bojowe'],c:0,e:'Prezentacja wymienia m.in. zasoby, władzę legalną, wiedzę, charyzmę i informację.'},
+{type:'abcd',src:'ppt',q:'Kierowanie w wąskim znaczeniu to:',a:['działanie mające skłonić innych do postępowania zgodnego z zamiarem kierującego','wyłącznie kontrola dokumentacji','samodzielna realizacja zadania bez ludzi','proces medyczny'],c:0,e:'Kierowanie dotyczy wpływania na działanie innych osób.'},
+{type:'open',src:'ppt',q:'Wymień cztery podstawowe funkcje zarządzania.',keys:['planowanie','organizowanie','motywowanie','kontrolowanie'],model:'Planowanie, organizowanie, motywowanie, kontrolowanie.'},
+{type:'abcd',src:'ppt',q:'Styl kierowania to:',a:['sposób skłaniania podwładnych do realizacji powierzonych im ról','formalny numer stanowiska','wyłącznie sposób pisania rozkazów','rodzaj komunikacji radiowej'],c:0,e:'Styl kierowania określa sposób oddziaływania na podwładnych.'},
+{type:'abcd',src:'ppt',q:'Style kierowania w prezentacji opisano przez dwa wymiary:',a:['nastawienie na zadania i nastawienie na ludzi','czas pracy i staż służby','wiedzę i wyposażenie','awans i wynagrodzenie'],c:0,e:'Wymiary to nastawienie na zadania oraz na ludzi.'},
+{type:'abcd',src:'ppt',q:'Styl autokratyczny charakteryzuje głównie:',a:['wysokie nastawienie na zadania i niskie na ludzi','wysokie nastawienie na ludzi i niskie na zadania','brak zaangażowania w zadania i ludzi','wyłącznie delegowanie bez kontroli'],c:0,e:'Autokratyczny styl jest zadaniowy, z mniejszym naciskiem na relacje.'},
+{type:'abcd',src:'ppt',q:'Styl partnerski charakteryzuje się:',a:['wysokim nastawieniem na zadania i ludzi','niskim nastawieniem na zadania i ludzi','tylko kontrolą i karami','unikaniem kontaktu z zespołem'],c:0,e:'Partnerski łączy troskę o zadania i ludzi.'},
+{type:'abcd',src:'ppt',q:'Motywacja to:',a:['energia niezbędna do podejmowania działania','wyłącznie wysokość wynagrodzenia','formalna kara za brak działania','cecha sprzętu ratowniczego'],c:0,e:'W prezentacji motywacja to energia do działania.'},
+{type:'open',src:'ppt',q:'Co oznacza łacińskie „movere”, od którego pochodzi słowo motywacja?',keys:['poruszanie','przemieszczanie','przygotowywanie'],model:'Poruszanie się, przemieszczanie, przygotowywanie do walki.'},
+{type:'open',src:'ppt',q:'Wymień potrzeby w piramidzie Maslowa od najniższych do najwyższych.',keys:['fizjologiczne','bezpieczeństwa','przynależności','uznania','samorealizacji'],model:'Fizjologiczne, bezpieczeństwa, przynależności, społecznego uznania, samorealizacji.'},
+{type:'abcd',src:'ppt',q:'W dwuczynnikowej teorii Herzberga czynniki higieny przede wszystkim:',a:['zapobiegają niezadowoleniu z pracy','zawsze bezpośrednio zwiększają pasję do pracy','są wyłącznie wewnętrzne','nie mają wpływu na pracę'],c:0,e:'Czynniki higieny ograniczają niezadowolenie, ale same nie muszą silnie motywować.'},
+{type:'abcd',src:'ppt',q:'Który zestaw zawiera czynniki higieny według prezentacji?',a:['zarobki, warunki pracy, stosunki międzyludzkie, polityka przedsiębiorstwa','osiągnięcia, rozwój, awans, treść pracy','samorealizacja, sens, pasja, misja','wyłącznie pochwały i wyróżnienia'],c:0,e:'To przykłady czynników higieny.'},
+{type:'abcd',src:'ppt',q:'Który zestaw zawiera motywatory według Herzberga?',a:['osiągnięcia, rozwój, awans, treść pracy','zarobki, warunki pracy, polityka firmy','tylko bezpieczeństwo pracy','tylko życie osobiste'],c:0,e:'Motywatory podnoszą zadowolenie z pracy.'},
+{type:'abcd',src:'ppt',q:'Czynniki motywacyjne wewnętrzne to czynniki:',a:['pochodzące z wnętrza człowieka','zawsze narzucone przez przełożonego','wyłącznie finansowe','związane tylko z przepisami BHP'],c:0,e:'Wewnętrzne wynikają z potrzeb, wartości i nastawienia człowieka.'},
+{type:'open',src:'ppt',q:'Wymień trzy rodzaje motywatorów.',keys:['płacowe','materialne','niematerialne'],model:'Płacowe, materialne pozapłacowe, niematerialne.'},
+{type:'abcd',src:'ppt',q:'Przykładem materialnego pozapłacowego czynnika motywacyjnego jest:',a:['szkolenie, opieka medyczna lub ubezpieczenie','uznanie słowne','poczucie sensu','dobra atmosfera bez świadczeń'],c:0,e:'Materialne pozapłacowe mają wartość materialną, ale nie są bezpośrednią płacą.'},
+{type:'abcd',src:'ppt',q:'Przykładem niematerialnego motywatora jest:',a:['pochwała, wyróżnienie lub samorealizacja','samochód służbowy','telefon komórkowy','zakup wyrobów po preferencyjnych cenach'],c:0,e:'Pochwały i samorealizacja mają charakter niematerialny.'},
+{type:'abcd',src:'ppt',q:'Według definicji J. Szczepańskiego grupa to co najmniej:',a:['trzy osoby','dwie osoby','pięć osób','dziesięć osób'],c:0,e:'W definicji Szczepańskiego grupa to najmniej trzy osoby.'},
+{type:'abcd',src:'ppt',q:'Według R. Browna grupa istnieje, gdy:',a:['dwie lub więcej osób określa siebie jako członków i jest rozpoznawana przez inną jednostkę','zawsze ma regulamin i dowódcę','liczy minimum pięć osób','wszyscy mają identyczne cechy osobowości'],c:0,e:'Brown akcentuje samoidentyfikację i rozpoznanie przez innych.'},
+{type:'open',src:'ppt',q:'Czym są role zespołowe?',keys:['indywidualna','tendencja','zachowań','współpracy','relacji'],model:'To indywidualna tendencja do określonych zachowań, sposobów współpracy i budowania relacji z innymi.'},
+{type:'abcd',src:'ppt',q:'Komunikacja oznacza przede wszystkim:',a:['porozumiewanie się i wymianę informacji','wydawanie wyłącznie rozkazów','milczenie operacyjne','samą mimikę twarzy'],c:0,e:'Komunikacja to porozumiewanie się, rozmowa, wymiana.'},
+{type:'abcd',src:'ppt',q:'Elementem schematu procesu komunikowania się jest:',a:['nadawca, odbiorca, medium, kontekst i sprzężenie zwrotne','tylko dowódca i podwładny','wyłącznie telefon','wyłącznie notatka służbowa'],c:0,e:'Schemat zawiera m.in. nadawcę, odbiorcę, medium, kontekst i feedback.'},
+{type:'abcd',src:'ppt',q:'Kodowanie w procesie komunikacji to:',a:['przekładanie zamiaru, myśli lub uczucia na informację','odbieranie bodźców przez słuch','ocena moralna nadawcy','spisanie listy obecności'],c:0,e:'Kodowanie zamienia intencję w komunikat.'},
+{type:'abcd',src:'ppt',q:'Dekodowanie to:',a:['przekładanie odebranych sygnałów na treści i nadawanie im znaczenia','nadanie sygnału radiowego','ukrywanie wiadomości','wydanie decyzji administracyjnej'],c:0,e:'Dekodowanie następuje po odbiorze komunikatu.'},
+{type:'open',src:'ppt',q:'Wymień trzy rodzaje komunikatów niewerbalnych.',keys:['gestykulacja','mimika','dotyk','pozycja','wzrokowy','dystans'],model:'Np. gestykulacja, mimika i wyraz twarzy, dotyk, pozycja ciała, kontakt wzrokowy, dystans przestrzenny.'},
+{type:'abcd',src:'ppt',q:'Słuchanie różni się od słyszenia, ponieważ:',a:['słuchanie jest procesem aktywnym, a słyszenie biernym','słuchanie jest bierne, a słyszenie aktywne','nie ma między nimi różnicy','słyszenie wymaga zawsze odpowiedzi pisemnej'],c:0,e:'W prezentacji podkreślono: słuchanie aktywne, słyszenie bierne.'},
+{type:'abcd',src:'ppt',q:'Asertywność polega na wyrażaniu swoich uczuć, opinii i praw w sposób:',a:['bezpośredni, stanowczy i uczciwy, z poszanowaniem innych','agresywny i dominujący','uległy i wycofany','ukryty i manipulacyjny'],c:0,e:'Asertywność łączy stanowczość z szacunkiem do innych.'},
+{type:'open',src:'ppt',q:'Podaj przykład komunikatu z perspektywy „Ja”.',keys:['ja','uważam','myślę','czuję'],model:'Np. „Ja uważam, że…”, „Ja czuję…”, „Szanuję Twoje zdanie, ale ja myślę…”.'},
+{type:'abcd',src:'ppt',q:'Zdarzenie traumatyczne to zdarzenie, które m.in.:',a:['stwarza bezpośrednie zagrożenie życia lub poważne zranienie','jest zwykłą codzienną trudnością','zawsze kończy się awansem','dotyczy wyłącznie konfliktu w pracy'],c:0,e:'Trauma wiąże się z zagrożeniem życia, poważnym zranieniem lub utratą poczucia bezpieczeństwa.'},
+{type:'abcd',src:'ppt',q:'Bezpośrednią reakcją na zdarzenie traumatyczne w fazie szoku może być:',a:['otępienie, płacz, niekomunikatywność','długoterminowy awans','pełna koncentracja przez wiele miesięcy','zawsze agresja fizyczna'],c:0,e:'Faza szoku może obejmować szok, otępienie, płacz, nieobecność.'},
+{type:'abcd',src:'ppt',q:'Normalne reakcje na stres obejmują:',a:['emocje, fizjologię, zachowania i procesy poznawcze','tylko objawy fizyczne','wyłącznie zachowania agresywne','tylko myśli'],c:0,e:'Reakcja stresowa obejmuje kilka obszarów funkcjonowania.'},
+{type:'abcd',src:'ppt',q:'Do głównych objawów zaburzenia po stresie traumatycznym należą:',a:['odtwarzanie zdarzenia, unikanie bodźców, zwiększone pobudzenie','wyłącznie dobry nastrój','stały wzrost energii','brak jakichkolwiek wspomnień'],c:0,e:'To trzy kluczowe grupy objawów PTSD.'},
+{type:'abcd',src:'ppt',q:'W prezentacji wskazano, że dla PTSD czas trwania objawów wynosi:',a:['powyżej 1 miesiąca','powyżej 24 godzin','dokładnie 7 dni','zawsze całe życie'],c:0,e:'Na slajdzie: czas trwania powyższych symptomów > 1 miesiąca.'},
+{type:'open',src:'ppt',q:'Wymień trzy objawy towarzyszące zespołowi zaburzeń po stresie traumatycznym.',keys:['lęk','winy','podejrzliwość','gniew','depresja','alkoholizm','somatyzacja','sens'],model:'Np. lęk przed śmiercią, poczucie winy z powodu przeżycia, podejrzliwość, gniew, depresja, alkoholizm, somatyzacja, poszukiwanie sensu.'},
+{type:'abcd',src:'ppt',q:'Stres pourazowy według prezentacji jest:',a:['normalną reakcją na nienormalne wydarzenie','zawsze oznaką słabości','reakcją występującą identycznie u wszystkich','zjawiskiem niemożliwym u strażaków'],c:0,e:'Prezentacja podkreśla naturalność reakcji pourazowej.'},
+{type:'abcd',src:'ppt',q:'Osoby z dużym nasileniem PTSD częściej mają:',a:['obniżony nastrój, zmęczenie, przygnębienie i gniew','wyłącznie euforię','zawsze lepszą koncentrację','brak zmian emocjonalnych'],c:0,e:'Slajd wymienia obniżony nastrój, zmęczenie, przygnębienie i gniew.'},
+{type:'abcd',src:'ppt',q:'Kryzys psychiczny to stan, w którym osoba spostrzega sytuację jako:',a:['zbyt trudną i przekraczającą jej możliwości radzenia sobie','łatwą i motywującą','wyłącznie prawną','zawsze krótką i bezemocjonalną'],c:0,e:'Definicja kryzysu mówi o przekroczeniu możliwości radzenia sobie.'},
+{type:'open',src:'ppt',q:'Wymień cztery objawy kryzysu psychicznego z prezentacji.',keys:['napięcie','niepokój','lęk','żal','smutek','złość','sen','łaknienia','pamięci','koncentracja'],model:'Np. napięcie, niepokój, lęk, smutek, złość, zaburzenia snu i łaknienia, przejściowe zaburzenia pamięci, zawężone myślenie.'},
+{type:'abcd',src:'ppt',q:'Depresja wg ICD-11 obejmuje obniżony nastrój lub spadek zainteresowania przez:',a:['większą część dnia, prawie codziennie przez co najmniej dwa tygodnie','kilka minut jednego dnia','dokładnie 24 godziny','wyłącznie po służbie nocnej'],c:0,e:'Prezentacja wskazuje okres co najmniej dwóch tygodni.'},
+{type:'open',src:'ppt',q:'Wymień trzy objawy towarzyszące depresji wg ICD-11.',keys:['koncentracją','bezwartościowości','winy','beznadziejności','śmierci','samobójstwie','apetytu','snu','energii','zmęczenie'],model:'Np. trudności z koncentracją, poczucie bezwartościowości lub winy, beznadziejność, myśli o śmierci/samobójstwie, zmiany apetytu lub snu, spadek energii.'},
+{type:'abcd',src:'ppt',q:'Wsparcie psychiczne na miejscu zdarzenia powinno obejmować:',a:['spokojny ton, przedstawienie się, kontakt, informowanie o działaniach','pochopne diagnozy i oceny','pozostawienie poszkodowanego samego','udzielanie informacji, które mogą zaszkodzić'],c:0,e:'Zasady wsparcia obejmują spokój, kontakt, informowanie i bezpieczeństwo.'},
+{type:'abcd',src:'ppt',q:'Którego działania należy unikać podczas udzielania wsparcia psychicznego?',a:['zbędnych komentarzy, pochopnych diagnoz i ocen','przedstawienia się','spokojnego tonu','dbania o bezpieczeństwo'],c:0,e:'Prezentacja wskazuje unikanie komentarzy, diagnoz i ocen.'},
+{type:'open',src:'ppt',q:'Wymień trzy rodzaje wsparcia psychicznego.',keys:['emocjonalne','informacyjne','praktyczne'],model:'Wsparcie emocjonalne, informacyjne i praktyczne.'},
+{type:'abcd',src:'ppt',q:'Podczas wsparcia psychicznego należy chronić prywatność osoby poszkodowanej, czyli m.in.:',a:['zasłonić ją przed gapiami','opowiadać szczegóły zdarzenia osobom postronnym','robić zdjęcia dla dokumentacji prywatnej','zostawić ją samą'],c:0,e:'Jedna z zasad mówi o ochronie prywatności i zasłonięciu przed gapiami.'},
+{type:'abcd',src:'ppt',q:'Przed podjęciem działania wobec poszkodowanego należy:',a:['powiedzieć, co zamierzasz zrobić','działać bez słowa, aby nie tracić czasu','unikać kontaktu wzrokowego','nie przedstawiać się'],c:0,e:'Informowanie zwiększa poczucie bezpieczeństwa poszkodowanego.'},
+{type:'open',src:'ppt',q:'Czym jest dowodzenie według prezentacji?',keys:['oddziaływanie','zachowanie','podwładnych','zamiaru','dowódcy'],model:'To ukierunkowane i sterowane oddziaływanie na zachowanie podwładnych w celu zrealizowania zamiaru dowódcy.'},
+{type:'open',src:'ppt',q:'Czym jest zarządzanie według prezentacji?',keys:['funkcjonowania','rzeczy','organizacji','osób','celami'],model:'To działanie zmierzające do spowodowania funkcjonowania rzeczy, organizacji lub osób zgodnie z celami zarządzającego.'}
+];
+let qs=[], idx=0, points=0, answered=false, log=[];
+document.getElementById('countInfo').textContent = 'Liczba pytań: '+QUESTIONS.length;
+function shuffleArr(arr){for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}return arr}
+function startQuiz(){qs=[...QUESTIONS]; if(document.getElementById('shuffle').checked) shuffleArr(qs); idx=0; points=0; log=[]; document.getElementById('start').classList.add('hidden'); document.getElementById('end').classList.add('hidden'); document.getElementById('quiz').classList.remove('hidden'); showQ();}
+function showQ(){answered=false; const q=qs[idx]; document.getElementById('qNo').textContent=`Pytanie ${idx+1}/${qs.length} • ${q.type.toUpperCase()} • ${q.src}`; document.getElementById('score').textContent=`Wynik: ${points}`; document.getElementById('bar').style.width=((idx)/qs.length*100)+'%'; document.getElementById('question').textContent=q.q; document.getElementById('feedback').className='feedback'; document.getElementById('feedback').innerHTML=''; document.getElementById('nextBtn').disabled=true; document.getElementById('answers').innerHTML=''; document.getElementById('openBox').classList.add('hidden'); document.getElementById('openAnswer').value='';
+ if(q.type==='abcd'){ q.a.forEach((ans,i)=>{const b=document.createElement('button'); b.className='ans'; b.innerHTML='<b>'+String.fromCharCode(65+i)+'.</b> '+ans; b.onclick=()=>checkAbcd(i,b); document.getElementById('answers').appendChild(b);}); }
+ else{ document.getElementById('openBox').classList.remove('hidden'); }
+}
+function checkAbcd(i,btn){ if(answered) return; answered=true; const q=qs[idx]; const ok=i===q.c; if(ok) points++; [...document.querySelectorAll('.ans')].forEach((b,k)=>{b.disabled=true; if(k===q.c)b.classList.add('correct'); if(k===i && !ok)b.classList.add('wrong');}); feedback(ok, q.e || ('Poprawna odpowiedź: '+q.a[q.c])); log.push({q:q.q,type:q.type,ok,ans:q.a[i],correct:q.a[q.c]}); document.getElementById('nextBtn').disabled=false; document.getElementById('score').textContent=`Wynik: ${points}`;}
+function norm(s){return (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+function checkOpen(){ if(answered) return; const q=qs[idx]; const val=norm(document.getElementById('openAnswer').value); let hit=0; q.keys.forEach(k=>{if(val.includes(norm(k))) hit++;}); const needed=Math.min(q.keys.length, Math.max(1, Math.ceil(q.keys.length*0.45))); const ok=hit>=needed; if(ok) points++; answered=true; feedback(ok, 'Odpowiedź wzorcowa: '+q.model); log.push({q:q.q,type:q.type,ok,ans:document.getElementById('openAnswer').value,correct:q.model}); document.getElementById('nextBtn').disabled=false; document.getElementById('score').textContent=`Wynik: ${points}`;}
+function feedback(ok,txt){const f=document.getElementById('feedback'); f.className='feedback '+(ok?'ok':'bad'); f.innerHTML='<b>'+(ok?'Dobrze':'Do poprawy')+'</b>'+txt;}
+function nextQuestion(){ if(idx<qs.length-1){idx++; showQ();} else finishQuiz();}
+function finishQuiz(){document.getElementById('quiz').classList.add('hidden'); document.getElementById('end').classList.remove('hidden'); document.getElementById('bar').style.width='100%'; const percent=Math.round(points/qs.length*100); let html=`<h2>Wynik: ${points}/${qs.length} (${percent}%)</h2><div class="row"><button onclick="startQuiz()">Rozwiąż ponownie</button><button class="secondary" onclick="location.reload()">Wróć do ustawień</button></div>`; html+='<h3>Podsumowanie odpowiedzi</h3><table><thead><tr><th>#</th><th>Pytanie</th><th>Status</th><th>Twoja / wzorcowa</th></tr></thead><tbody>'; log.forEach((r,i)=>{html+=`<tr><td>${i+1}</td><td>${r.q}</td><td>${r.ok?'✅':'❌'}</td><td><b>Twoja:</b> ${escapeHtml(r.ans||'—')}<br><b>Wzorcowa:</b> ${escapeHtml(r.correct||'—')}</td></tr>`}); html+='</tbody></table>'; document.getElementById('end').innerHTML=html;}
+function escapeHtml(s){return String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));}
+</script>
+</body>
+</html>
